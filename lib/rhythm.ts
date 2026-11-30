@@ -6,20 +6,18 @@ export type NoteValue = {
   symbol: string;
   duration: number;
   abc: string;
-  fitsInBar: boolean; // a dotted whole (6 beats) can't fit in one 4/4 bar
 };
 
 export const NOTE_VALUES = {
-  whole: { label: "Whole", symbol: "𝅝", duration: 1, abc: "8", fitsInBar: true },
-  "dotted-whole": { label: "Dotted whole", symbol: "𝅝.", duration: 1.5, abc: "12", fitsInBar: false },
-  half: { label: "Half", symbol: "𝅗𝅥", duration: 0.5, abc: "4", fitsInBar: true },
-  "dotted-half": { label: "Dotted half", symbol: "𝅗𝅥.", duration: 0.75, abc: "6", fitsInBar: true },
-  quarter: { label: "Quarter", symbol: "𝅘𝅥", duration: 0.25, abc: "2", fitsInBar: true },
-  "dotted-quarter": { label: "Dotted quarter", symbol: "𝅘𝅥.", duration: 0.375, abc: "3", fitsInBar: true },
-  eighth: { label: "Eighth", symbol: "𝅘𝅥𝅮", duration: 0.125, abc: "(no number)", fitsInBar: true },
-  "dotted-eighth": { label: "Dotted eighth", symbol: "𝅘𝅥𝅮.", duration: 0.1875, abc: "3/2", fitsInBar: true },
-  sixteenth: { label: "Sixteenth", symbol: "𝅘𝅥𝅯", duration: 0.0625, abc: "/2", fitsInBar: true },
-  "dotted-sixteenth": { label: "Dotted sixteenth", symbol: "𝅘𝅥𝅯.", duration: 0.09375, abc: "3/4", fitsInBar: true },
+  whole: { label: "Whole", symbol: "𝅝", duration: 1, abc: "8" },
+  half: { label: "Half", symbol: "𝅗𝅥", duration: 0.5, abc: "4" },
+  "dotted-half": { label: "Dotted half", symbol: "𝅗𝅥.", duration: 0.75, abc: "6" },
+  quarter: { label: "Quarter", symbol: "𝅘𝅥", duration: 0.25, abc: "2" },
+  "dotted-quarter": { label: "Dotted quarter", symbol: "𝅘𝅥.", duration: 0.375, abc: "3" },
+  eighth: { label: "Eighth", symbol: "𝅘𝅥𝅮", duration: 0.125, abc: "(no number)" },
+  "dotted-eighth": { label: "Dotted eighth", symbol: "𝅘𝅥𝅮.", duration: 0.1875, abc: "3/2" },
+  sixteenth: { label: "Sixteenth", symbol: "𝅘𝅥𝅯", duration: 0.0625, abc: "/2" },
+  "dotted-sixteenth": { label: "Dotted sixteenth", symbol: "𝅘𝅥𝅯.", duration: 0.09375, abc: "3/4" },
 } as const satisfies Record<string, NoteValue>;
 
 export type NoteValueId = keyof typeof NOTE_VALUES;
@@ -27,7 +25,7 @@ export type NoteValueId = keyof typeof NOTE_VALUES;
 /** Which note values are allowed, plus whether eighth-note triplets are. */
 export type RhythmRules = { values: NoteValueId[]; triplets: boolean };
 
-const ALL_VALUES = (Object.keys(NOTE_VALUES) as NoteValueId[]).filter((id) => NOTE_VALUES[id].fitsInBar);
+const ALL_VALUES = Object.keys(NOTE_VALUES) as NoteValueId[];
 
 export const DEFAULT_RHYTHM: RhythmRules = { values: ALL_VALUES, triplets: true };
 

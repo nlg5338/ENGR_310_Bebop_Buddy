@@ -436,7 +436,6 @@ a.card:hover { border-color: var(--accent); transform: translateY(-2px); }
 .note-values .presets { margin-bottom: 6px; }
 .note-values .hint { margin: 0 0 12px; }
 .value-chip { display: inline-flex; align-items: center; gap: 6px; }
-.value-chip:disabled { opacity: 0.45; cursor: not-allowed; }
 .value-symbol {
   font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Music", serif;
   font-size: 1.15rem;

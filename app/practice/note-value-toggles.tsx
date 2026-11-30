@@ -29,10 +29,8 @@ export function NoteValueToggles({ rules, onChange, levelName, isLevelTemplate, 
             <button
               key={id}
               type="button"
-              className={`chip value-chip${on && value.fitsInBar ? " chip-on" : ""}`}
-              aria-pressed={on && value.fitsInBar}
-              disabled={!value.fitsInBar}
-              title={value.fitsInBar ? undefined : "A dotted whole note lasts 6 beats, so it can't fit in a 4/4 bar."}
+              className={`chip value-chip${on ? " chip-on" : ""}`}
+              aria-pressed={on}
               onClick={() => toggle(id)}
             >
               <span className="value-symbol" aria-hidden="true">{value.symbol}</span>
