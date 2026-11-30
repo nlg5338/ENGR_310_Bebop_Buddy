@@ -469,6 +469,28 @@ a.card:hover { border-color: var(--accent); transform: translateY(-2px); }
 .clef-treble { font-size: 64px; }
 .clef-bass { font-size: 40px; }
 .range-band { fill: var(--accent-soft); }
+.accidental { font-size: 18px; fill: var(--ink); font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Music", serif; }
+.acc-toggle {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 0 2px;
+}
+.acc-toggle button {
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  width: 26px;
+  padding: 4px 0;
+  border: none;
+  background: var(--surface);
+  cursor: pointer;
+  color: var(--muted);
+}
+.acc-toggle button + button { border-left: 1px solid var(--line); }
+.acc-toggle button:hover { background: var(--accent-soft); }
+.acc-toggle .acc-on { background: var(--accent); color: var(--night); font-weight: 700; }
 .range-note ellipse { fill: var(--ink); }
 .ghost-note ellipse { fill: var(--accent); opacity: 0.55; }
 .ghost-note .staff-line { stroke: var(--accent); opacity: 0.55; }

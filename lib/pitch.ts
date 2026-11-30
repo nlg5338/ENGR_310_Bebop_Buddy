@@ -14,9 +14,10 @@ export function stepToMidi(step: number): number {
   return 60 + 12 * floorDiv(step, 7) + SEMITONES[mod(step, 7)];
 }
 
-/** "C4", "F#5"... from a staff step. */
-export function stepName(step: number): string {
-  return `${LETTERS[mod(step, 7)]}${4 + floorDiv(step, 7)}`;
+/** "C4", "F♯5", "B♭3"... from a staff step and an optional accidental (-1 flat, 1 sharp). */
+export function stepName(step: number, accidental = 0): string {
+  const sign = accidental === 1 ? "♯" : accidental === -1 ? "♭" : "";
+  return `${LETTERS[mod(step, 7)]}${sign}${4 + floorDiv(step, 7)}`;
 }
 
 /** Staff step from a natural note name like "E6". */

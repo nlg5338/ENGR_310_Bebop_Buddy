@@ -37,17 +37,24 @@ export const INSTRUMENTS = {
 } as const satisfies Record<string, Instrument>;
 
 /** A range as staff steps in written pitch (see lib/pitch.ts). */
-export type StepRange = { low: number; high: number };
+/** -1 = flat, 0 = natural, 1 = sharp. */
+export type Accidental = -1 | 0 | 1;
+
+/** A range as staff steps in written pitch (see lib/pitch.ts), each end with an optional sharp or flat. */
+export type StepRange = { low: number; high: number; lowAcc: Accidental; highAcc: Accidental };
 
 export function defaultRange(id: InstrumentId): StepRange {
   const [low, high] = INSTRUMENTS[id].range;
-  return { low: nameToStep(low), high: nameToStep(high) };
+  return { low: nameToStep(low), high: nameToStep(high), lowAcc: 0, highAcc: 0 };
 }
 
 /** Concert-pitch MIDI range (what the AI writes) from a written staff range. */
 export function concertMidiRange(id: InstrumentId, range: StepRange): { low: number; high: number } {
   const { transpose } = INSTRUMENTS[id];
-  return { low: stepToMidi(range.low) - transpose, high: stepToMidi(range.high) - transpose };
+  return {
+    low: stepToMidi(range.low) + range.lowAcc - transpose,
+    high: stepToMidi(range.high) + range.highAcc - transpose,
+  };
 }
 
 // The staff positions the range picker offers (written pitch): the staff plus
@@ -64,8 +71,9 @@ export function cleanRange(id: InstrumentId, value: unknown): StepRange {
   const v = value as Partial<StepRange> | null;
   const span = PICKER_SPAN[clef];
   const ok = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= span.low && (n as number) <= span.high;
+  const acc = (a: unknown): Accidental => (a === -1 || a === 1 ? a : 0);
   if (!v || !ok(v.low) || !ok(v.high) || v.high - v.low < 4) return defaultRange(id);
-  return { low: v.low, high: v.high };
+  return { low: v.low, high: v.high, lowAcc: acc(v.lowAcc), highAcc: acc(v.highAcc) };
 }
 
 export type InstrumentId = keyof typeof INSTRUMENTS;

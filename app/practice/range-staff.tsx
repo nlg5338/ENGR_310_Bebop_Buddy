@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PICKER_SPAN, type StepRange } from "@/lib/instruments";
+import { PICKER_SPAN, type Accidental, type StepRange } from "@/lib/instruments";
 import { stepName } from "@/lib/pitch";
 
 // A clickable staff for choosing the lowest and highest notes of a solo.
@@ -21,6 +21,12 @@ const LINES = {
 } as const;
 
 type Clef = "treble" | "bass";
+
+const ACCIDENTALS: { value: Accidental; symbol: string; name: string }[] = [
+  { value: -1, symbol: "♭", name: "Flat" },
+  { value: 0, symbol: "♮", name: "Natural" },
+  { value: 1, symbol: "♯", name: "Sharp" },
+];
 
 export function RangeStaff({ clef, range, onChange }: {
   clef: Clef;
@@ -44,17 +50,21 @@ export function RangeStaff({ clef, range, onChange }: {
     return Math.min(span.high, Math.max(span.low, step));
   }
 
-  // Sets one end of the range, keeping low below high and at least a 5th apart.
+  // Sets one end of the range (as a natural note), keeping low below high and at least a 5th apart.
   function setEnd(end: "low" | "high", step: number) {
-    let { low, high } = range;
-    if (end === "low") low = step;
-    else high = step;
-    if (low > high) [low, high] = [high, low];
+    let { low, high, lowAcc, highAcc } = range;
+    if (end === "low") [low, lowAcc] = [step, 0];
+    else [high, highAcc] = [step, 0];
+    if (low > high) [low, high, lowAcc, highAcc] = [high, low, highAcc, lowAcc];
     if (high - low < 4) {
       if (end === "low") high = Math.min(span.high, low + 4);
       else low = Math.max(span.low, high - 4);
     }
-    onChange({ low, high });
+    onChange({ low, high, lowAcc, highAcc });
+  }
+
+  function setAccidental(end: "low" | "high", accidental: Accidental) {
+    onChange(end === "low" ? { ...range, lowAcc: accidental } : { ...range, highAcc: accidental });
   }
 
   function handleClick(event: React.MouseEvent<SVGSVGElement>) {
@@ -72,10 +82,15 @@ export function RangeStaff({ clef, range, onChange }: {
     ));
   }
 
-  function note(step: number, x: number, className: string) {
+  function note(step: number, x: number, className: string, accidental: Accidental = 0) {
     return (
       <g className={className}>
         {ledgers(step, x)}
+        {accidental !== 0 && (
+          <text x={x - 22} y={y(step) + 6} className="accidental">
+            {accidental === 1 ? "♯" : "♭"}
+          </text>
+        )}
         <ellipse cx={x} cy={y(step)} rx={8} ry={5.5} transform={`rotate(-20 ${x} ${y(step)})`} />
       </g>
     );
@@ -87,8 +102,22 @@ export function RangeStaff({ clef, range, onChange }: {
         {(["low", "high"] as const).map((end) => (
           <div key={end} className={`range-end${editing === end ? " range-end-on" : ""}`}>
             <button type="button" className="range-end-label" onClick={() => setEditing(end)}>
-              {end === "low" ? "Lowest" : "Highest"}: <strong>{stepName(range[end])}</strong>
+              {end === "low" ? "Lowest" : "Highest"}: <strong>{stepName(range[end], range[`${end}Acc`])}</strong>
             </button>
+            <span className="acc-toggle" role="group" aria-label={`${end === "low" ? "Lowest" : "Highest"} note accidental`}>
+              {ACCIDENTALS.map(({ value, symbol, name }) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={range[`${end}Acc`] === value ? "acc-on" : ""}
+                  aria-pressed={range[`${end}Acc`] === value}
+                  aria-label={name}
+                  onClick={() => setAccidental(end, value)}
+                >
+                  {symbol}
+                </button>
+              ))}
+            </span>
             <button
               type="button"
               className="nudge"
@@ -113,7 +142,7 @@ export function RangeStaff({ clef, range, onChange }: {
         className="range-staff"
         viewBox={`0 0 ${WIDTH} ${height}`}
         role="img"
-        aria-label={`Range from ${stepName(range.low)} to ${stepName(range.high)}. Click the staff to set the ${editing === "low" ? "lowest" : "highest"} note.`}
+        aria-label={`Range from ${stepName(range.low, range.lowAcc)} to ${stepName(range.high, range.highAcc)}. Click the staff to set the ${editing === "low" ? "lowest" : "highest"} note.`}
         onClick={handleClick}
         onMouseMove={(e) => setHover(stepAt(e))}
         onMouseLeave={() => setHover(null)}
@@ -139,10 +168,10 @@ export function RangeStaff({ clef, range, onChange }: {
           {clef === "treble" ? "𝄞" : "𝄢"}
         </text>
 
-        {note(range.low, LOW_X, "range-note")}
-        {note(range.high, HIGH_X, "range-note")}
-        <text x={LOW_X} y={y(range.low) + 22} className="range-note-name">{stepName(range.low)}</text>
-        <text x={HIGH_X} y={y(range.high) - 14} className="range-note-name">{stepName(range.high)}</text>
+        {note(range.low, LOW_X, "range-note", range.lowAcc)}
+        {note(range.high, HIGH_X, "range-note", range.highAcc)}
+        <text x={LOW_X} y={y(range.low) + 22} className="range-note-name">{stepName(range.low, range.lowAcc)}</text>
+        <text x={HIGH_X} y={y(range.high) - 14} className="range-note-name">{stepName(range.high, range.highAcc)}</text>
 
         {hover !== null && (
           <>
