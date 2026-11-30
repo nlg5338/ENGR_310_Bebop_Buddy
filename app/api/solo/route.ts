@@ -5,6 +5,7 @@ import { analyzeProgression, progressionText } from "@/lib/music";
 import { cleanRange, concertMidiRange, DEFAULT_INSTRUMENT, isInstrument } from "@/lib/instruments";
 import { generateSolo, LEVELS, type Level } from "@/lib/solo";
 import { cleanSuggestions } from "@/lib/suggestions";
+import { cleanRhythm } from "@/lib/rhythm";
 
 // Writing and checking a solo can take a while (up to two AI calls).
 export const maxDuration = 120;
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
   const suggestions = cleanSuggestions(body.suggestions, instrument === "drums");
   // The range arrives as written-pitch staff steps; the AI works in concert pitch.
   const range = concertMidiRange(instrument, cleanRange(instrument, body.range));
+  const rhythm = cleanRhythm(body.rhythm);
 
   const result = analyzeProgression(String(body.progression ?? ""));
   if ("unknown" in result) {
@@ -65,7 +67,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const solo = await generateSolo(analysis, instrument, level, tempo, suggestions, range);
+    const solo = await generateSolo(analysis, instrument, level, tempo, suggestions, range, rhythm);
     await recordSolo(session.user.id, progressionText(analysis));
     return Response.json({ analysis, solo, remaining: remaining === null ? null : remaining - 1 });
   } catch (error) {

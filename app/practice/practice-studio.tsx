@@ -14,6 +14,8 @@ import {
 } from "@/lib/instruments";
 import { transposeAnalysis, type Analysis } from "@/lib/music";
 import { midiName } from "@/lib/pitch";
+import { cleanRhythm, DEFAULT_RHYTHM, type RhythmRules } from "@/lib/rhythm";
+import { NoteValueToggles } from "./note-value-toggles";
 import { RangeStaff } from "./range-staff";
 import { MAX_SUGGESTIONS, SUGGESTIONS, suggestionsFor, type Suggestion, type SuggestionId } from "@/lib/suggestions";
 
@@ -29,6 +31,7 @@ const PRESETS = [
 ];
 
 const RANGES_KEY = "bebop-buddy-ranges";
+const RHYTHM_KEY = "bebop-buddy-note-values";
 
 export function PracticeStudio() {
   const [progression, setProgression] = useState(PRESETS[0].chords);
@@ -47,6 +50,9 @@ export function PracticeStudio() {
   const range = ranges[instrument] ?? defaultRange(instrument);
   const isDrums = instrument === "drums";
 
+  // Which note values the AI may use, remembered in this browser.
+  const [rhythm, setRhythm] = useState<RhythmRules>(DEFAULT_RHYTHM);
+
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(RANGES_KEY) ?? "{}");
@@ -55,10 +61,21 @@ export function PracticeStudio() {
       // Reading saved settings after the first render keeps server and browser HTML the same.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setRanges(loaded);
+      const savedRhythm = localStorage.getItem(RHYTHM_KEY);
+      if (savedRhythm) setRhythm(cleanRhythm(JSON.parse(savedRhythm)));
     } catch {
-      // No saved ranges (or storage is blocked): use the defaults.
+      // No saved settings (or storage is blocked): use the defaults.
     }
   }, []);
+
+  function updateRhythm(next: RhythmRules) {
+    setRhythm(next);
+    try {
+      localStorage.setItem(RHYTHM_KEY, JSON.stringify(next));
+    } catch {
+      // Storage unavailable: the choice still applies for this visit.
+    }
+  }
 
   function updateRange(next: StepRange) {
     const updated = { ...ranges, [instrument]: next };
@@ -174,7 +191,7 @@ export function PracticeStudio() {
       const res = await fetch("/api/solo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ progression, instrument, level, tempo, suggestions: activeSuggestions, range }),
+        body: JSON.stringify({ progression, instrument, level, tempo, suggestions: activeSuggestions, range, rhythm }),
       });
       const data = await res.json();
       if (data.analysis) setAnalysis({ analysis: data.analysis, instrument });
@@ -256,6 +273,8 @@ export function PracticeStudio() {
             </p>
           </div>
         )}
+
+        <NoteValueToggles rules={rhythm} onChange={updateRhythm} />
 
         <SuggestionChips available={available} active={activeSuggestions} onToggle={toggleSuggestion} />
 

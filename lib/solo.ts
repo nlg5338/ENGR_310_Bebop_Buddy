@@ -6,6 +6,7 @@ import { z } from "zod";
 import { beamEighthNotes } from "./beaming.ts";
 import { DRUM_KIT, INSTRUMENTS, type InstrumentId } from "./instruments.ts";
 import { abcjsPitchToMidi, midiName, midiToAbc } from "./pitch.ts";
+import { isUnrestricted, NOTE_VALUES, noteValueFor, type RhythmRules } from "./rhythm.ts";
 import { SUGGESTIONS, type SuggestionId } from "./suggestions.ts";
 import type { Analysis } from "./music";
 
@@ -62,13 +63,15 @@ function buildPrompt(
   level: Level,
   suggestions: SuggestionId[],
   range: MidiRange,
+  rhythm: RhythmRules,
 ): string {
   // The student's picks from the suggestion chips; these take priority over the level guidance.
-  const requests = suggestions.length
-    ? `\n\nThe student asked for these changes (follow them, even over the level guidance):\n${suggestions
-        .map((id) => `- ${SUGGESTIONS[id].instruction}`)
-        .join("\n")}`
-    : "";
+  const requests =
+    (suggestions.length
+      ? `\n\nThe student asked for these changes (follow them, even over the level guidance):\n${suggestions
+          .map((id) => `- ${SUGGESTIONS[id].instruction}`)
+          .join("\n")}`
+      : "") + rhythmPrompt(rhythm);
 
   if (instrument === "drums") {
     const form = analysis.bars
@@ -107,16 +110,30 @@ ${bars}`;
 
 export type MidiRange = { low: number; high: number };
 
+/** The prompt text for the student's allowed note values (empty when nothing is restricted). */
+function rhythmPrompt(rules: RhythmRules): string {
+  if (isUnrestricted(rules)) return "";
+  const values = rules.values.map((id) => `${NOTE_VALUES[id].label.toLowerCase()} (ABC length ${NOTE_VALUES[id].abc})`);
+  return `\n\nNote values: use ONLY these note lengths for notes: ${values.join(", ")}. ${
+    rules.triplets ? "Eighth-note triplets are also allowed." : "No triplets."
+  } Rests can be any length. This rule comes before the level guidance and the student's other requests.`;
+}
+
 /**
- * Adds up each bar's length and, if a range is given, checks every note is inside it.
- * Returns a problem description, or null if the ABC is valid.
+ * Adds up each bar's length and, if given, checks every note is inside the range and
+ * uses an allowed note value. Returns a problem description, or null if the ABC is valid.
  */
-export function checkAbc(abc: string, expectedBars: number, range?: MidiRange): string | null {
+export function checkAbc(
+  abc: string,
+  expectedBars: number,
+  { range, rhythm }: { range?: MidiRange; rhythm?: RhythmRules } = {},
+): string | null {
   const tune = abcjs.parseOnly(abc)[0];
   if (tune.warnings?.length) return `ABC syntax problem: ${tune.warnings[0].replace(/<[^>]+>/g, "")}`;
 
   const barLengths: number[] = [];
   const outOfRange: string[] = [];
+  const wrongValues: string[] = [];
   let barAccidentals = new Map<number, number>();
   let current = 0;
   let tripletLeft = 0;
@@ -141,6 +158,18 @@ export function checkAbc(abc: string, expectedBars: number, range?: MidiRange): 
           tripletLeft = triplet.startTriplet;
           tripletMultiplier = triplet.tripletMultiplier ?? 1;
         }
+        // Allowed note values apply to notes, not rests.
+        if (rhythm && !("rest" in el && el.rest)) {
+          const bar = barLengths.length + 1;
+          if (tripletLeft > 0) {
+            if (!rhythm.triplets) wrongValues.push(`a triplet in bar ${bar}`);
+          } else {
+            const value = noteValueFor(el.duration);
+            if (!value || !rhythm.values.includes(value)) {
+              wrongValues.push(`${value ? NOTE_VALUES[value].label.toLowerCase() : "an unusual length"} in bar ${bar}`);
+            }
+          }
+        }
         current += el.duration * (tripletLeft > 0 ? tripletMultiplier : 1);
         if (tripletLeft > 0) tripletLeft--;
       }
@@ -157,6 +186,10 @@ export function checkAbc(abc: string, expectedBars: number, range?: MidiRange): 
   }
   if (range && outOfRange.length > 0) {
     return `These notes are outside the student's range of ${midiName(range.low)} to ${midiName(range.high)} (concert pitch, ${midiToAbc(range.low)} to ${midiToAbc(range.high)} in ABC): ${outOfRange.slice(0, 6).join(", ")}. Move them inside the range.`;
+  }
+  if (rhythm && wrongValues.length > 0) {
+    const allowed = rhythm.values.map((id) => NOTE_VALUES[id].label.toLowerCase()).join(", ");
+    return `These notes use note values the student turned off: ${[...new Set(wrongValues)].slice(0, 6).join(", ")}. Use only ${allowed}${rhythm.triplets ? ", and eighth-note triplets" : ""} for notes (rests can be any length).`;
   }
   return null;
 }
@@ -180,9 +213,10 @@ export async function generateSolo(
   tempo: number,
   suggestions: SuggestionId[],
   range: MidiRange, // concert pitch
+  rhythm: RhythmRules,
 ): Promise<Solo> {
   const messages: Anthropic.Beta.BetaMessageParam[] = [
-    { role: "user", content: buildPrompt(analysis, instrument, level, suggestions, range) },
+    { role: "user", content: buildPrompt(analysis, instrument, level, suggestions, range, rhythm) },
   ];
   // Drum notes are staff positions for drums, not pitches, so there's no range to check.
   const checkRange = instrument === "drums" ? undefined : range;
@@ -206,7 +240,7 @@ export async function generateSolo(
     if (!parsed) throw new Error("The AI's answer couldn't be read. Please try again.");
 
     const abc = toAbc(parsed.abc_body, instrument, tempo);
-    const problem = checkAbc(abc, analysis.bars.length, checkRange);
+    const problem = checkAbc(abc, analysis.bars.length, { range: checkRange, rhythm });
     if (!problem) return { ...parsed, abc: beamEighthNotes(abc) };
 
     // Show Claude what was wrong and let it fix the solo once.
@@ -216,5 +250,5 @@ export async function generateSolo(
     );
   }
 
-  throw new Error("The AI couldn't fit the solo to the rhythm and your range after two tries. Please try again, or widen your range a little.");
+  throw new Error("The AI couldn't fit the solo to your range and note values after two tries. Please try again, or allow a few more note values or a wider range.");
 }
