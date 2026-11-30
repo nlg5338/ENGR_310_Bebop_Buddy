@@ -3,12 +3,18 @@
 import "abcjs/abcjs-audio.css";
 import { useEffect, useRef, useState } from "react";
 import {
+  cleanRange,
+  concertMidiRange,
   DEFAULT_INSTRUMENT,
+  defaultRange,
   INSTRUMENTS,
   isInstrument,
   type InstrumentId,
+  type StepRange,
 } from "@/lib/instruments";
 import { transposeAnalysis, type Analysis } from "@/lib/music";
+import { midiName } from "@/lib/pitch";
+import { RangeStaff } from "./range-staff";
 import { MAX_SUGGESTIONS, SUGGESTIONS, suggestionsFor, type Suggestion, type SuggestionId } from "@/lib/suggestions";
 
 // `instrument` is the one the solo was written for, so changing the dropdown
@@ -22,6 +28,8 @@ const PRESETS = [
   { label: "Turnaround in Bb", chords: "Bbmaj7 G7 | Cm7 F7 | Bbmaj7 G7 | Cm7 F7" },
 ];
 
+const RANGES_KEY = "bebop-buddy-ranges";
+
 export function PracticeStudio() {
   const [progression, setProgression] = useState(PRESETS[0].chords);
   const [instrument, setInstrument] = useState<InstrumentId>(DEFAULT_INSTRUMENT);
@@ -34,6 +42,44 @@ export function PracticeStudio() {
   // undefined = not loaded yet, null = unlimited (Pro)
   const [remaining, setRemaining] = useState<number | null | undefined>(undefined);
   const [picked, setPicked] = useState<SuggestionId[]>([]);
+  // Each instrument's chosen range (written pitch), remembered in this browser.
+  const [ranges, setRanges] = useState<Partial<Record<InstrumentId, StepRange>>>({});
+  const range = ranges[instrument] ?? defaultRange(instrument);
+  const isDrums = instrument === "drums";
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RANGES_KEY) ?? "{}");
+      const loaded: Partial<Record<InstrumentId, StepRange>> = {};
+      for (const id of Object.keys(saved)) if (isInstrument(id)) loaded[id] = cleanRange(id, saved[id]);
+      // Reading saved settings after the first render keeps server and browser HTML the same.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setRanges(loaded);
+    } catch {
+      // No saved ranges (or storage is blocked): use the defaults.
+    }
+  }, []);
+
+  function updateRange(next: StepRange) {
+    const updated = { ...ranges, [instrument]: next };
+    setRanges(updated);
+    try {
+      localStorage.setItem(RANGES_KEY, JSON.stringify(updated));
+    } catch {
+      // Storage unavailable: the range still applies for this visit.
+    }
+  }
+
+  function resetRange() {
+    const rest = { ...ranges };
+    delete rest[instrument];
+    setRanges(rest);
+    try {
+      localStorage.setItem(RANGES_KEY, JSON.stringify(rest));
+    } catch {
+      // Storage unavailable.
+    }
+  }
 
   // Only the suggestions that fit the chosen instrument (melody or drums) count.
   const available = suggestionsFor(instrument === "drums");
@@ -128,7 +174,7 @@ export function PracticeStudio() {
       const res = await fetch("/api/solo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ progression, instrument, level, tempo, suggestions: activeSuggestions }),
+        body: JSON.stringify({ progression, instrument, level, tempo, suggestions: activeSuggestions, range }),
       });
       const data = await res.json();
       if (data.analysis) setAnalysis({ analysis: data.analysis, instrument });
@@ -189,6 +235,27 @@ export function PracticeStudio() {
             <input type="range" min={60} max={240} step={5} value={tempo} onChange={(e) => setTempo(Number(e.target.value))} />
           </label>
         </div>
+
+        {!isDrums && (
+          <div className="range-field">
+            <span>Your range</span>
+            <RangeStaff
+              key={instrument}
+              clef={INSTRUMENTS[instrument].clef === "bass" ? "bass" : "treble"}
+              range={range}
+              onChange={updateRange}
+            />
+            <p className="hint range-hint">
+              {INSTRUMENTS[instrument].transpose % 12 !== 0 &&
+                `Written for ${INSTRUMENTS[instrument].label}; sounds ${midiName(concertMidiRange(instrument, range).low)} to ${midiName(concertMidiRange(instrument, range).high)}. `}
+              {ranges[instrument] && (
+                <button type="button" className="link-button" onClick={resetRange}>
+                  Reset to the {INSTRUMENTS[instrument].label.toLowerCase()} default
+                </button>
+              )}
+            </p>
+          </div>
+        )}
 
         <SuggestionChips available={available} active={activeSuggestions} onToggle={toggleSuggestion} />
 

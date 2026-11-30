@@ -5,6 +5,7 @@ import abcjs from "abcjs";
 import { z } from "zod";
 import { beamEighthNotes } from "./beaming.ts";
 import { DRUM_KIT, INSTRUMENTS, type InstrumentId } from "./instruments.ts";
+import { abcjsPitchToMidi, midiName, midiToAbc } from "./pitch.ts";
 import { SUGGESTIONS, type SuggestionId } from "./suggestions.ts";
 import type { Analysis } from "./music";
 
@@ -55,7 +56,13 @@ For drum set, write a drum solo instead of a melody: use only the drum notes you
 let client: Anthropic | null = null;
 const getClient = () => (client ??= new Anthropic());
 
-function buildPrompt(analysis: Analysis, instrument: InstrumentId, level: Level, suggestions: SuggestionId[]): string {
+function buildPrompt(
+  analysis: Analysis,
+  instrument: InstrumentId,
+  level: Level,
+  suggestions: SuggestionId[],
+  range: MidiRange,
+): string {
   // The student's picks from the suggestion chips; these take priority over the level guidance.
   const requests = suggestions.length
     ? `\n\nThe student asked for these changes (follow them, even over the level guidance):\n${suggestions
@@ -88,7 +95,9 @@ ${form}`;
     .join("\n");
 
   const inst = INSTRUMENTS[instrument];
-  return `Write a ${analysis.bars.length}-bar example solo for ${inst.label} at ${level} level. Keep it within ${inst.range} (concert pitch, ABC octave: C = middle C, c = the C above, C, = the C below).
+  return `Write a ${analysis.bars.length}-bar example solo for ${inst.label} at ${level} level.
+
+The student's comfortable range is ${midiName(range.low)} to ${midiName(range.high)} (concert pitch), which is ${midiToAbc(range.low)} to ${midiToAbc(range.high)} in ABC (C = middle C, c = the C above, C, = the C below). Every note must stay inside this range; use the whole range when it helps the line.
 
 Level guidance: ${LEVELS[level]}${requests}
 
@@ -96,12 +105,19 @@ The progression, with the correct theory for each chord (use these notes):
 ${bars}`;
 }
 
-/** Adds up each bar's length; returns a problem description, or null if the ABC is valid. */
-export function checkAbc(abc: string, expectedBars: number): string | null {
+export type MidiRange = { low: number; high: number };
+
+/**
+ * Adds up each bar's length and, if a range is given, checks every note is inside it.
+ * Returns a problem description, or null if the ABC is valid.
+ */
+export function checkAbc(abc: string, expectedBars: number, range?: MidiRange): string | null {
   const tune = abcjs.parseOnly(abc)[0];
   if (tune.warnings?.length) return `ABC syntax problem: ${tune.warnings[0].replace(/<[^>]+>/g, "")}`;
 
   const barLengths: number[] = [];
+  const outOfRange: string[] = [];
+  let barAccidentals = new Map<number, number>();
   let current = 0;
   let tripletLeft = 0;
   let tripletMultiplier = 1;
@@ -111,7 +127,14 @@ export function checkAbc(abc: string, expectedBars: number): string | null {
       if (el.el_type === "bar") {
         if (current > 0) barLengths.push(current);
         current = 0;
+        barAccidentals = new Map();
       } else if (el.el_type === "note" && el.duration) {
+        if (range && "pitches" in el && el.pitches && !("rest" in el && el.rest)) {
+          for (const pitch of el.pitches) {
+            const midi = abcjsPitchToMidi(pitch, barAccidentals);
+            if (midi < range.low || midi > range.high) outOfRange.push(`${midiName(midi)} in bar ${barLengths.length + 1}`);
+          }
+        }
         // abcjs sets these on the first note of a triplet, but its typings omit them.
         const triplet = el as { startTriplet?: number; tripletMultiplier?: number };
         if (triplet.startTriplet) {
@@ -131,6 +154,9 @@ export function checkAbc(abc: string, expectedBars: number): string | null {
   const wrong = barLengths.findIndex((len) => Math.abs(len - 1) > 0.001);
   if (wrong >= 0) {
     return `Bar ${wrong + 1} adds up to ${barLengths[wrong] * 8} eighth notes instead of 8.`;
+  }
+  if (range && outOfRange.length > 0) {
+    return `These notes are outside the student's range of ${midiName(range.low)} to ${midiName(range.high)} (concert pitch, ${midiToAbc(range.low)} to ${midiToAbc(range.high)} in ABC): ${outOfRange.slice(0, 6).join(", ")}. Move them inside the range.`;
   }
   return null;
 }
@@ -152,11 +178,14 @@ export async function generateSolo(
   instrument: InstrumentId,
   level: Level,
   tempo: number,
-  suggestions: SuggestionId[] = [],
+  suggestions: SuggestionId[],
+  range: MidiRange, // concert pitch
 ): Promise<Solo> {
   const messages: Anthropic.Beta.BetaMessageParam[] = [
-    { role: "user", content: buildPrompt(analysis, instrument, level, suggestions) },
+    { role: "user", content: buildPrompt(analysis, instrument, level, suggestions, range) },
   ];
+  // Drum notes are staff positions for drums, not pitches, so there's no range to check.
+  const checkRange = instrument === "drums" ? undefined : range;
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const response = await getClient().beta.messages.parse({
@@ -177,7 +206,7 @@ export async function generateSolo(
     if (!parsed) throw new Error("The AI's answer couldn't be read. Please try again.");
 
     const abc = toAbc(parsed.abc_body, instrument, tempo);
-    const problem = checkAbc(abc, analysis.bars.length);
+    const problem = checkAbc(abc, analysis.bars.length, checkRange);
     if (!problem) return { ...parsed, abc: beamEighthNotes(abc) };
 
     // Show Claude what was wrong and let it fix the solo once.
@@ -187,5 +216,5 @@ export async function generateSolo(
     );
   }
 
-  throw new Error("The AI wrote a solo with rhythm mistakes twice. Please try again.");
+  throw new Error("The AI couldn't fit the solo to the rhythm and your range after two tries. Please try again, or widen your range a little.");
 }
