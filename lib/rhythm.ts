@@ -31,6 +31,26 @@ const ALL_VALUES = (Object.keys(NOTE_VALUES) as NoteValueId[]).filter((id) => NO
 
 export const DEFAULT_RHYTHM: RhythmRules = { values: ALL_VALUES, triplets: true };
 
+// Picking a level in the Solo studio switches the toggles to its template.
+// Users can still change individual toggles afterwards.
+export const LEVEL_RHYTHM: Record<"beginner" | "intermediate" | "advanced", RhythmRules> = {
+  beginner: { values: ["whole", "half", "quarter"], triplets: false },
+  intermediate: {
+    values: ["whole", "half", "dotted-half", "quarter", "dotted-quarter", "eighth"],
+    triplets: false,
+  },
+  advanced: DEFAULT_RHYTHM,
+};
+
+/** True when the rules are exactly a level's template (in any order). */
+export function matchesTemplate(rules: RhythmRules, template: RhythmRules): boolean {
+  return (
+    rules.triplets === template.triplets &&
+    rules.values.length === template.values.length &&
+    template.values.every((id) => rules.values.includes(id))
+  );
+}
+
 /** Keeps known, usable values; falls back to everything if none are left. */
 export function cleanRhythm(value: unknown): RhythmRules {
   const v = value as Partial<RhythmRules> | null;

@@ -3,9 +3,13 @@
 import { NOTE_VALUES, type NoteValueId, type RhythmRules } from "@/lib/rhythm";
 
 // Toggle buttons for which note values the AI may use. At least one must stay on.
-export function NoteValueToggles({ rules, onChange }: {
+// The level picker sets them from a template; users can then change any of them.
+export function NoteValueToggles({ rules, onChange, levelName, isLevelTemplate, onUseLevelTemplate }: {
   rules: RhythmRules;
   onChange: (rules: RhythmRules) => void;
+  levelName: string;
+  isLevelTemplate: boolean;
+  onUseLevelTemplate: () => void;
 }) {
   function toggle(id: NoteValueId) {
     const on = rules.values.includes(id);
@@ -46,7 +50,20 @@ export function NoteValueToggles({ rules, onChange }: {
           Triplets
         </button>
       </div>
-      <p className="hint">Buddy only uses the note values that are on. Rests can be any length.</p>
+      <p className="hint">
+        {isLevelTemplate ? (
+          `Set for ${levelName}. Click any value to customize.`
+        ) : (
+          <>
+            Customized.{" "}
+            <button type="button" className="link-button" onClick={onUseLevelTemplate}>
+              Use the {levelName} set
+            </button>
+            .
+          </>
+        )}{" "}
+        Buddy only uses the values that are on; rests can be any length.
+      </p>
     </div>
   );
 }

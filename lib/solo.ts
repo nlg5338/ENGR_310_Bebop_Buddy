@@ -14,13 +14,13 @@ import type { Analysis } from "./music";
 export const SOLO_MODEL = "claude-opus-5-5";
 
 export const LEVELS = {
-  beginner: "Mostly quarter and eighth notes, mostly chord tones, land on guide tones (3rds and 7ths) on beat 1, leave space with rests.",
-  intermediate: "Mostly eighth notes, add chromatic approach notes and passing tones, connect guide tones smoothly between chords.",
+  beginner: "Simple, singable phrases: mostly chord tones, land on guide tones (3rds and 7ths) on beat 1, leave space with rests.",
+  intermediate: "Mix longer notes with eighth-note lines, add chromatic approach notes and passing tones, connect guide tones smoothly between chords.",
   advanced: "Flowing bebop eighth-note lines with enclosures, chromatic passing tones, an occasional triplet, and phrases that cross bar lines.",
 } as const;
 
 const DRUM_LEVELS: Record<Level, string> = {
-  beginner: "Keep a steady swing ride pattern with hi-hat (foot) on 2 and 4, and add simple snare and kick answers. Use quarter and eighth notes, with one short fill at the end.",
+  beginner: "Keep steady time on the ride cymbal with hi-hat (foot) on 2 and 4, and add simple snare and kick answers, with one short fill at the end.",
   intermediate: "Mix time-keeping with short fills on snare and toms, place kick and snare accents to mark where the chords change, and use an occasional triplet.",
   advanced: "A melodic solo that moves around the kit: phrases that cross bar lines, triplet fills across the toms, syncopated kick and snare figures, and a crash to mark the top of the form.",
 };

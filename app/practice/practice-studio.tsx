@@ -14,7 +14,7 @@ import {
 } from "@/lib/instruments";
 import { transposeAnalysis, type Analysis } from "@/lib/music";
 import { midiName } from "@/lib/pitch";
-import { cleanRhythm, DEFAULT_RHYTHM, type RhythmRules } from "@/lib/rhythm";
+import { cleanRhythm, LEVEL_RHYTHM, matchesTemplate, type RhythmRules } from "@/lib/rhythm";
 import { NoteValueToggles } from "./note-value-toggles";
 import { RangeStaff } from "./range-staff";
 import { MAX_SUGGESTIONS, SUGGESTIONS, suggestionsFor, type Suggestion, type SuggestionId } from "@/lib/suggestions";
@@ -32,11 +32,16 @@ const PRESETS = [
 
 const RANGES_KEY = "bebop-buddy-ranges";
 const RHYTHM_KEY = "bebop-buddy-note-values";
+const LEVEL_KEY = "bebop-buddy-level";
+
+type Level = keyof typeof LEVEL_RHYTHM;
+const LEVEL_NAMES: Record<Level, string> = { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" };
+const isLevel = (value: unknown): value is Level => typeof value === "string" && value in LEVEL_RHYTHM;
 
 export function PracticeStudio() {
   const [progression, setProgression] = useState(PRESETS[0].chords);
   const [instrument, setInstrument] = useState<InstrumentId>(DEFAULT_INSTRUMENT);
-  const [level, setLevel] = useState("beginner");
+  const [level, setLevel] = useState<Level>("beginner");
   const [tempo, setTempo] = useState(120);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -50,8 +55,8 @@ export function PracticeStudio() {
   const range = ranges[instrument] ?? defaultRange(instrument);
   const isDrums = instrument === "drums";
 
-  // Which note values the AI may use, remembered in this browser.
-  const [rhythm, setRhythm] = useState<RhythmRules>(DEFAULT_RHYTHM);
+  // Which note values the AI may use. Starts from the level's template; remembered in this browser.
+  const [rhythm, setRhythm] = useState<RhythmRules>(LEVEL_RHYTHM.beginner);
 
   useEffect(() => {
     try {
@@ -61,12 +66,26 @@ export function PracticeStudio() {
       // Reading saved settings after the first render keeps server and browser HTML the same.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setRanges(loaded);
+      const savedLevel = localStorage.getItem(LEVEL_KEY);
+      const startLevel = isLevel(savedLevel) ? savedLevel : "beginner";
+      setLevel(startLevel);
       const savedRhythm = localStorage.getItem(RHYTHM_KEY);
-      if (savedRhythm) setRhythm(cleanRhythm(JSON.parse(savedRhythm)));
+      setRhythm(savedRhythm ? cleanRhythm(JSON.parse(savedRhythm)) : LEVEL_RHYTHM[startLevel]);
     } catch {
       // No saved settings (or storage is blocked): use the defaults.
     }
   }, []);
+
+  // Choosing a level switches the note-value toggles to that level's template.
+  function changeLevel(next: Level) {
+    setLevel(next);
+    updateRhythm(LEVEL_RHYTHM[next]);
+    try {
+      localStorage.setItem(LEVEL_KEY, next);
+    } catch {
+      // Storage unavailable.
+    }
+  }
 
   function updateRhythm(next: RhythmRules) {
     setRhythm(next);
@@ -241,10 +260,10 @@ export function PracticeStudio() {
           </label>
           <label className="field">
             <span>Level</span>
-            <select value={level} onChange={(e) => setLevel(e.target.value)}>
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
+            <select value={level} onChange={(e) => isLevel(e.target.value) && changeLevel(e.target.value)}>
+              {(Object.keys(LEVEL_NAMES) as Level[]).map((id) => (
+                <option key={id} value={id}>{LEVEL_NAMES[id]}</option>
+              ))}
             </select>
           </label>
           <label className="field">
@@ -274,7 +293,13 @@ export function PracticeStudio() {
           </div>
         )}
 
-        <NoteValueToggles rules={rhythm} onChange={updateRhythm} />
+        <NoteValueToggles
+          rules={rhythm}
+          onChange={updateRhythm}
+          levelName={LEVEL_NAMES[level]}
+          isLevelTemplate={matchesTemplate(rhythm, LEVEL_RHYTHM[level])}
+          onUseLevelTemplate={() => updateRhythm(LEVEL_RHYTHM[level])}
+        />
 
         <SuggestionChips available={available} active={activeSuggestions} onToggle={toggleSuggestion} />
 
