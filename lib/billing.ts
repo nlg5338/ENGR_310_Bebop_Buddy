@@ -8,13 +8,27 @@ let stripe: Stripe | null = null;
 // Created on first use so builds work without STRIPE_SECRET_KEY.
 export const getStripe = () => (stripe ??= new Stripe(process.env.STRIPE_SECRET_KEY as string));
 
-/** Finds this user's Stripe customer, creating one the first time they check out. */
+/** True if this customer exists in the Stripe mode (test or live) of the current key. */
+async function customerExists(customerId: string): Promise<boolean> {
+  try {
+    const customer = await getStripe().customers.retrieve(customerId);
+    return !customer.deleted;
+  } catch (error) {
+    if (error instanceof Stripe.errors.StripeInvalidRequestError && error.code === "resource_missing") return false;
+    throw error;
+  }
+}
+
+/**
+ * Finds this user's Stripe customer, creating one the first time they check out. A saved
+ * customer from the other mode (e.g. test data after switching to live keys) is replaced.
+ */
 export async function getOrCreateCustomer(user: { id: string; email: string; name: string }): Promise<string> {
   const { rows } = await db.query<{ stripe_customer_id: string }>(
     `SELECT stripe_customer_id FROM subscription WHERE user_id = $1`,
     [user.id],
   );
-  if (rows[0]) return rows[0].stripe_customer_id;
+  if (rows[0] && (await customerExists(rows[0].stripe_customer_id))) return rows[0].stripe_customer_id;
 
   const customer = await getStripe().customers.create({
     email: user.email,
@@ -22,7 +36,10 @@ export async function getOrCreateCustomer(user: { id: string; email: string; nam
     metadata: { userId: user.id },
   });
   await db.query(
-    `INSERT INTO subscription (user_id, stripe_customer_id, status) VALUES ($1, $2, 'none')`,
+    `INSERT INTO subscription (user_id, stripe_customer_id, status) VALUES ($1, $2, 'none')
+     ON CONFLICT (user_id) DO UPDATE
+       SET stripe_customer_id = EXCLUDED.stripe_customer_id, stripe_subscription_id = NULL,
+           status = 'none', current_period_end = NULL, cancel_at_period_end = false, updated_at = now()`,
     [user.id, customer.id],
   );
   return customer.id;
