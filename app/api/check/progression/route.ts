@@ -4,7 +4,7 @@ import { LEVELS, type Level } from "@/lib/solo";
 
 export const maxDuration = 60;
 
-/** Note Check, step 1: the AI suggests a 4-bar progression for the student's level. */
+/** Line Coach, step 1: the AI suggests a 4-bar progression for the student's level. */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return Response.json({ error: "Please log in." }, { status: 401 });

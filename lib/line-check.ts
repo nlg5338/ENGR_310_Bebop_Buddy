@@ -1,4 +1,4 @@
-// Theory facts for the Note Check feature: what role each of the student's notes plays
+// Theory facts for the Line Coach feature: what role each of the student's notes plays
 // over its chord, and how it moves to the next note. Worked out in code so the AI's
 // feedback starts from correct theory. Everything here is in the player's written key.
 

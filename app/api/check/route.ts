@@ -8,7 +8,7 @@ import { analyzeProgression, progressionText, transposeAnalysis } from "@/lib/mu
 export const maxDuration = 90;
 
 /**
- * Note Check, step 2: the student sends the notes they'd play over each bar (in their
+ * Line Coach, step 2: the student sends the notes they'd play over each bar (in their
  * instrument's key); code works out the theory, then the AI gives feedback on each note.
  * Counts toward the free daily limit, like a solo.
  */
@@ -59,10 +59,10 @@ export async function POST(request: Request) {
   try {
     const facts = lineFacts(written.bars.map((bar) => ({ symbol: bar[0].symbol, scale: bar[0].scale })), notes);
     const review = await reviewLine(written, INSTRUMENTS[instrument].label, facts);
-    await recordSolo(session.user.id, `note check: ${progressionText(result.analysis)}`);
+    await recordSolo(session.user.id, `line coach: ${progressionText(result.analysis)}`);
     return Response.json({ review, facts, remaining: remaining === null ? null : remaining - 1 });
   } catch (error) {
-    console.error("Note check failed:", error);
+    console.error("Line Coach failed:", error);
     const message = error instanceof Error ? error.message : "Something went wrong. Please try again.";
     return Response.json({ error: message }, { status: 502 });
   }

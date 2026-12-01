@@ -78,9 +78,9 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
           <p>Enter chord changes and get scales, guide tones, and AI-written solos.</p>
           <p className="card-link">Open the studio →</p>
         </Link>
-        <Link href="/check" className="card">
+        <Link href="/line-coach" className="card">
           <div className="icon">✅</div>
-          <h3>Note check</h3>
+          <h3>Line Coach</h3>
           <p>Get a progression, write the notes you&apos;d play, and get feedback on every note and the order.</p>
           <p className="card-link">Check your notes →</p>
         </Link>

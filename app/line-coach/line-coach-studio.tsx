@@ -19,7 +19,7 @@ const RATING_LABELS: Record<Rating, string> = { strong: "Strong", good: "Good", 
 const LEVEL_KEY = "bebop-buddy-level"; // shared with the Solo studio
 const MELODIC = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((id) => id !== "drums");
 
-export function CheckStudio() {
+export function LineCoachStudio() {
   const [instrument, setInstrument] = useState<InstrumentId>(DEFAULT_INSTRUMENT);
   const [level, setLevel] = useState<Level>("beginner");
   const [progression, setProgression] = useState<Progression | null>(null);

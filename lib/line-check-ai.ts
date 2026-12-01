@@ -5,7 +5,7 @@ import type { NoteFact } from "./line-check.ts";
 import { analyzeProgression, progressionText, type Analysis } from "./music.ts";
 import { getClient, SOLO_MODEL, type Level } from "./solo.ts";
 
-// The two AI steps of Note Check: suggest a short progression, then review the
+// The two AI steps of Line Coach: suggest a short progression, then review the
 // notes the student chose over it. Uses the same model and safety fallback as solos.
 
 export const CHECK_BARS = 4;
