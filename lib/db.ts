@@ -27,7 +27,27 @@ export async function createAppTables() {
       cancel_at_period_end   BOOLEAN NOT NULL DEFAULT false,
       updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+
+    -- Lessons a user has passed in The Shed.
+    CREATE TABLE IF NOT EXISTS lesson_progress (
+      user_id      TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+      lesson_id    TEXT NOT NULL,
+      completed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, lesson_id)
+    );
   `);
+}
+
+export async function completedLessons(userId: string): Promise<string[]> {
+  const { rows } = await db.query<{ lesson_id: string }>(`SELECT lesson_id FROM lesson_progress WHERE user_id = $1`, [userId]);
+  return rows.map((r) => r.lesson_id);
+}
+
+export async function completeLesson(userId: string, lessonId: string) {
+  await db.query(
+    `INSERT INTO lesson_progress (user_id, lesson_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+    [userId, lessonId],
+  );
 }
 
 export type Plan = {

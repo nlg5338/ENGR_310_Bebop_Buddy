@@ -35,18 +35,30 @@ export function parseNotes(text: string): { notes: string[] } | { invalid: strin
 const TENSION_NAMES: Record<number, string> = { 2: "9th", 4: "11th", 6: "13th" };
 const CHORD_TONE_NAMES: Record<number, string> = { 1: "root", 3: "3rd", 5: "5th", 6: "6th", 7: "7th", 9: "9th", 11: "11th", 13: "13th" };
 
-function roleOf(note: string, symbol: string, scaleName: string): Omit<NoteFact, "note" | "motion"> {
+/** Structured facts about one note over one chord (used by The Shed's lesson rules). */
+export function noteInfo(note: string, symbol: string, scaleName: string) {
   const chord = Chord.get(symbol);
   const chroma = Note.chroma(note);
   const i = chord.notes.findIndex((n) => Note.chroma(n) === chroma);
-  if (i >= 0) {
-    const num = Interval.get(chord.intervals[i]).num ?? 1;
-    const name = CHORD_TONE_NAMES[num] ?? `${num}th`;
-    const guide = num === 3 || num === 7 || (num === 6 && !chord.intervals.some((iv) => iv.startsWith("7")));
-    return { role: `${name}${guide ? " (guide tone)" : ""}`, inChord: true, inScale: true };
+  const degree = i >= 0 ? (Interval.get(chord.intervals[i]).num ?? 1) : null;
+  const hasSeventh = chord.intervals.some((iv) => iv.startsWith("7"));
+  return {
+    chroma: chroma ?? 0,
+    inChord: i >= 0,
+    degree,
+    guide: degree === 3 || degree === 7 || (degree === 6 && !hasSeventh),
+    inScale: i >= 0 || Scale.get(scaleName).notes.some((n) => Note.chroma(n) === chroma),
+  };
+}
+
+function roleOf(note: string, symbol: string, scaleName: string): Omit<NoteFact, "note" | "motion"> {
+  const chord = Chord.get(symbol);
+  const info = noteInfo(note, symbol, scaleName);
+  if (info.degree !== null) {
+    const name = CHORD_TONE_NAMES[info.degree] ?? `${info.degree}th`;
+    return { role: `${name}${info.guide ? " (guide tone)" : ""}`, inChord: true, inScale: true };
   }
-  const scale = Scale.get(scaleName);
-  if (scale.notes.some((n) => Note.chroma(n) === chroma) && chord.tonic) {
+  if (info.inScale && chord.tonic) {
     const num = Interval.get(Interval.distance(chord.tonic, note)).num ?? 0;
     const name = TENSION_NAMES[((num - 1) % 7) + 1] ?? "scale tone";
     return { role: `${name} (tension, in the ${scaleName} scale)`, inChord: false, inScale: true };

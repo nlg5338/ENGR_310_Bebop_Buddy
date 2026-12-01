@@ -84,12 +84,12 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
           <p>Get a progression, write the notes you&apos;d play, and get feedback on every note and the order.</p>
           <p className="card-link">Check your notes →</p>
         </Link>
-        <div className="card">
+        <Link href="/shed" className="card">
           <div className="icon">📚</div>
           <h3>The Shed</h3>
           <p>Step-by-step improv lessons from chord tones to bebop lines.</p>
-          <p className="coming-soon">Coming soon</p>
-        </div>
+          <p className="card-link">Start practicing →</p>
+        </Link>
       </div>
 
       <section className="card billing-card">
