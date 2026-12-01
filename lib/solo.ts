@@ -64,6 +64,7 @@ function buildPrompt(
   suggestions: SuggestionId[],
   range: MidiRange,
   rhythm: RhythmRules,
+  restShare: number,
 ): string {
   // The student's picks from the suggestion chips; these take priority over the level guidance.
   const requests =
@@ -71,7 +72,9 @@ function buildPrompt(
       ? `\n\nThe student asked for these changes (follow them, even over the level guidance):\n${suggestions
           .map((id) => `- ${SUGGESTIONS[id].instruction}`)
           .join("\n")}`
-      : "") + rhythmPrompt(rhythm);
+      : "") +
+    rhythmPrompt(rhythm) +
+    restPrompt(restShare, analysis.bars.length);
 
   if (instrument === "drums") {
     const form = analysis.bars
@@ -110,6 +113,26 @@ ${bars}`;
 
 export type MidiRange = { low: number; high: number };
 
+// Hidden rule: about 30% of every solo's length is rests, so lines have room to breathe.
+// The "more space" / "busier" suggestions move the target; the checker allows ± REST_TOLERANCE.
+const DEFAULT_REST_SHARE = 0.3;
+const MORE_REST_SHARE = 0.45;
+const LESS_REST_SHARE = 0.15;
+const REST_TOLERANCE = 0.075;
+
+/** The share of the solo (by time) that should be rests, based on the student's suggestions. */
+export function restShareFor(suggestions: SuggestionId[]): number {
+  if (suggestions.some((id) => id === "more-space" || id === "drums-space")) return MORE_REST_SHARE;
+  if (suggestions.some((id) => id === "busier" || id === "drums-busier")) return LESS_REST_SHARE;
+  return DEFAULT_REST_SHARE;
+}
+
+function restPrompt(share: number, bars: number): string {
+  const beats = bars * 4;
+  const restBeats = Math.round(beats * share * 2) / 2;
+  return `\n\nRests: about ${Math.round(share * 100)}% of the solo's length must be rests, about ${restBeats} of its ${beats} beats (between ${Math.round((share - REST_TOLERANCE) * 100)}% and ${Math.round((share + REST_TOLERANCE) * 100)}%). Spread them out as breaths between phrases rather than one long gap. Count them before answering.`;
+}
+
 /** The prompt text for the student's allowed note values (empty when nothing is restricted). */
 function rhythmPrompt(rules: RhythmRules): string {
   if (isUnrestricted(rules)) return "";
@@ -120,13 +143,14 @@ function rhythmPrompt(rules: RhythmRules): string {
 }
 
 /**
- * Adds up each bar's length and, if given, checks every note is inside the range and
- * uses an allowed note value. Returns a problem description, or null if the ABC is valid.
+ * Adds up each bar's length and, if given, checks every note is inside the range,
+ * uses an allowed note value, and that the share of rests is near the target.
+ * Returns a problem description, or null if the ABC is valid.
  */
 export function checkAbc(
   abc: string,
   expectedBars: number,
-  { range, rhythm }: { range?: MidiRange; rhythm?: RhythmRules } = {},
+  { range, rhythm, restShare }: { range?: MidiRange; rhythm?: RhythmRules; restShare?: number } = {},
 ): string | null {
   const tune = abcjs.parseOnly(abc)[0];
   if (tune.warnings?.length) return `ABC syntax problem: ${tune.warnings[0].replace(/<[^>]+>/g, "")}`;
@@ -136,6 +160,7 @@ export function checkAbc(
   const wrongValues: string[] = [];
   let barAccidentals = new Map<number, number>();
   let current = 0;
+  let restTime = 0;
   let tripletLeft = 0;
   let tripletMultiplier = 1;
 
@@ -170,7 +195,9 @@ export function checkAbc(
             }
           }
         }
-        current += el.duration * (tripletLeft > 0 ? tripletMultiplier : 1);
+        const length = el.duration * (tripletLeft > 0 ? tripletMultiplier : 1);
+        current += length;
+        if ("rest" in el && el.rest) restTime += length;
         if (tripletLeft > 0) tripletLeft--;
       }
     }
@@ -191,6 +218,16 @@ export function checkAbc(
     const allowed = rhythm.values.map((id) => NOTE_VALUES[id].label.toLowerCase()).join(", ");
     return `These notes use note values the student turned off: ${[...new Set(wrongValues)].slice(0, 6).join(", ")}. Use only ${allowed}${rhythm.triplets ? ", and eighth-note triplets" : ""} for notes (rests can be any length).`;
   }
+  if (restShare !== undefined) {
+    // Each bar is one whole note long, so the total length is the number of bars.
+    const share = restTime / expectedBars;
+    if (Math.abs(share - restShare) > REST_TOLERANCE + 1e-9) {
+      const beats = (n: number) => Math.round(n * 4 * 2) / 2;
+      return `Rests make up ${Math.round(share * 100)}% of the solo (${beats(restTime)} of ${expectedBars * 4} beats), but they should be about ${Math.round(restShare * 100)}% (about ${beats(restShare * expectedBars)} beats). ${
+        share < restShare ? "Add more rests between phrases" : "Use fewer or shorter rests"
+      }, keeping every bar exactly 4 beats.`;
+    }
+  }
   return null;
 }
 
@@ -205,7 +242,9 @@ function toAbc(body: string, instrument: InstrumentId, tempo: number): string {
   return `X:1\nT:Bebop Buddy solo\nC:${label}\nM:4/4\nL:1/8\nQ:1/4=${tempo}\n${drumMap}K:C${clefParam}\n${body.trim()}\n`;
 }
 
-/** Asks Claude for a solo, checks it, and retries once with the problem if it's invalid. */
+const MAX_ATTEMPTS = 3;
+
+/** Asks Claude for a solo, checks it, and asks for fixes (up to MAX_ATTEMPTS tries) if it's invalid. */
 export async function generateSolo(
   analysis: Analysis,
   instrument: InstrumentId,
@@ -215,13 +254,14 @@ export async function generateSolo(
   range: MidiRange, // concert pitch
   rhythm: RhythmRules,
 ): Promise<Solo> {
+  const restShare = restShareFor(suggestions);
   const messages: Anthropic.Beta.BetaMessageParam[] = [
-    { role: "user", content: buildPrompt(analysis, instrument, level, suggestions, range, rhythm) },
+    { role: "user", content: buildPrompt(analysis, instrument, level, suggestions, range, rhythm, restShare) },
   ];
   // Drum notes are staff positions for drums, not pitches, so there's no range to check.
   const checkRange = instrument === "drums" ? undefined : range;
 
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const response = await getClient().beta.messages.parse({
       model: SOLO_MODEL,
       max_tokens: 16000,
@@ -240,15 +280,15 @@ export async function generateSolo(
     if (!parsed) throw new Error("The AI's answer couldn't be read. Please try again.");
 
     const abc = toAbc(parsed.abc_body, instrument, tempo);
-    const problem = checkAbc(abc, analysis.bars.length, { range: checkRange, rhythm });
+    const problem = checkAbc(abc, analysis.bars.length, { range: checkRange, rhythm, restShare });
     if (!problem) return { ...parsed, abc: beamEighthNotes(abc) };
 
-    // Show Claude what was wrong and let it fix the solo once.
+    // Show Claude what was wrong and let it fix the solo.
     messages.push(
       { role: "assistant", content: response.content },
       { role: "user", content: `That solo has a problem: ${problem} Please fix it and send the full corrected solo.` },
     );
   }
 
-  throw new Error("The AI couldn't fit the solo to your range and note values after two tries. Please try again, or allow a few more note values or a wider range.");
+  throw new Error(`The AI couldn't fit the solo to your range and note values after ${MAX_ATTEMPTS} tries. Please try again, or allow a few more note values or a wider range.`);
 }
