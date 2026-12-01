@@ -52,7 +52,8 @@ export function PracticeStudio() {
   const [picked, setPicked] = useState<SuggestionId[]>([]);
   // Each instrument's chosen range (written pitch), remembered in this browser.
   const [ranges, setRanges] = useState<Partial<Record<InstrumentId, StepRange>>>({});
-  const range = ranges[instrument] ?? defaultRange(instrument);
+  // A range the user set wins; otherwise the instrument's default for the chosen level.
+  const range = ranges[instrument] ?? defaultRange(instrument, level);
   const isDrums = instrument === "drums";
 
   // Which note values the AI may use. Starts from the level's template; remembered in this browser.
@@ -60,14 +61,14 @@ export function PracticeStudio() {
 
   useEffect(() => {
     try {
+      const savedLevel = localStorage.getItem(LEVEL_KEY);
+      const startLevel = isLevel(savedLevel) ? savedLevel : "beginner";
       const saved = JSON.parse(localStorage.getItem(RANGES_KEY) ?? "{}");
       const loaded: Partial<Record<InstrumentId, StepRange>> = {};
-      for (const id of Object.keys(saved)) if (isInstrument(id)) loaded[id] = cleanRange(id, saved[id]);
+      for (const id of Object.keys(saved)) if (isInstrument(id)) loaded[id] = cleanRange(id, saved[id], startLevel);
       // Reading saved settings after the first render keeps server and browser HTML the same.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setRanges(loaded);
-      const savedLevel = localStorage.getItem(LEVEL_KEY);
-      const startLevel = isLevel(savedLevel) ? savedLevel : "beginner";
       setLevel(startLevel);
       const savedRhythm = localStorage.getItem(RHYTHM_KEY);
       setRhythm(savedRhythm ? cleanRhythm(JSON.parse(savedRhythm)) : LEVEL_RHYTHM[startLevel]);
@@ -76,12 +77,15 @@ export function PracticeStudio() {
     }
   }, []);
 
-  // Choosing a level switches the note-value toggles to that level's template.
+  // Choosing a level switches the note-value toggles and every instrument's range
+  // to that level's defaults (custom ranges are cleared).
   function changeLevel(next: Level) {
     setLevel(next);
     updateRhythm(LEVEL_RHYTHM[next]);
+    setRanges({});
     try {
       localStorage.setItem(LEVEL_KEY, next);
+      localStorage.removeItem(RANGES_KEY);
     } catch {
       // Storage unavailable.
     }
@@ -286,7 +290,7 @@ export function PracticeStudio() {
                 `Written for ${INSTRUMENTS[instrument].label}; sounds ${midiName(concertMidiRange(instrument, range).low)} to ${midiName(concertMidiRange(instrument, range).high)}. `}
               {ranges[instrument] && (
                 <button type="button" className="link-button" onClick={resetRange}>
-                  Reset to the {INSTRUMENTS[instrument].label.toLowerCase()} default
+                  Reset to the {LEVEL_NAMES[level].toLowerCase()} {INSTRUMENTS[instrument].label.toLowerCase()} range
                 </button>
               )}
             </p>

@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const tempo = Math.min(240, Math.max(60, Number(body.tempo) || 120));
   const suggestions = cleanSuggestions(body.suggestions, instrument === "drums");
   // The range arrives as written-pitch staff steps; the AI works in concert pitch.
-  const range = concertMidiRange(instrument, cleanRange(instrument, body.range));
+  const range = concertMidiRange(instrument, cleanRange(instrument, body.range, level));
   const rhythm = cleanRhythm(body.rhythm);
 
   const result = analyzeProgression(String(body.progression ?? ""));
