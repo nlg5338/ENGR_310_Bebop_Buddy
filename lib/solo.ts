@@ -55,7 +55,7 @@ Always write pitches at concert pitch (how they sound), in the octave the instru
 For drum set, write a drum solo instead of a melody: use only the drum notes you're given (several can sound together, like [F^f]2), keep the same bar and chord-symbol rules so the drummer can follow the form, and explain the solo in terms of the form and the drums, not scales.`;
 
 let client: Anthropic | null = null;
-const getClient = () => (client ??= new Anthropic());
+export const getClient = () => (client ??= new Anthropic());
 
 function buildPrompt(
   analysis: Analysis,

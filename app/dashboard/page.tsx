@@ -78,12 +78,12 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
           <p>Enter chord changes and get scales, guide tones, and AI-written solos.</p>
           <p className="card-link">Open the studio →</p>
         </Link>
-        <div className="card">
-          <div className="icon">🥁</div>
-          <h3>Jam mode</h3>
-          <p>Practice over a looping backing track at any tempo.</p>
-          <p className="coming-soon">Coming soon</p>
-        </div>
+        <Link href="/check" className="card">
+          <div className="icon">✅</div>
+          <h3>Note check</h3>
+          <p>Get a progression, write the notes you&apos;d play, and get feedback on every note and the order.</p>
+          <p className="card-link">Check your notes →</p>
+        </Link>
         <div className="card">
           <div className="icon">📚</div>
           <h3>The Shed</h3>
