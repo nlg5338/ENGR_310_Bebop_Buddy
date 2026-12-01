@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { INSTRUMENTS, isInstrument, type InstrumentId } from "@/lib/instruments";
+import { INSTRUMENTS, isInstrument, MELODIC_INSTRUMENTS, type InstrumentId } from "@/lib/instruments";
 import { analyzeProgression, transposeAnalysis } from "@/lib/music";
-import { INSTRUMENT_KEY, MELODIC } from "../[lesson]/lesson-view";
-import { partShift, SheetMusic } from "../sheet-music";
+import { SHED_INSTRUMENT_KEY } from "../storage-keys";
+import { partShift } from "../part-shift";
+import { SheetMusic } from "../sheet-music";
 
 type Level = "beginner" | "intermediate" | "advanced";
 type Rating = "strong" | "good" | "tension" | "avoid";
@@ -47,7 +48,7 @@ export function CustomLessonView() {
       // Reading saved settings after the first render keeps server and browser HTML the same.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (savedLevel === "beginner" || savedLevel === "intermediate" || savedLevel === "advanced") setLevel(savedLevel);
-      const savedInstrument = localStorage.getItem(INSTRUMENT_KEY);
+      const savedInstrument = localStorage.getItem(SHED_INSTRUMENT_KEY);
       if (isInstrument(savedInstrument) && savedInstrument !== "drums") setInstrument(savedInstrument);
       const savedLesson = localStorage.getItem(LESSON_KEY);
       if (savedLesson) setLesson(JSON.parse(savedLesson));
@@ -127,7 +128,7 @@ export function CustomLessonView() {
     setInstrument(id);
     setReview(null);
     try {
-      localStorage.setItem(INSTRUMENT_KEY, id);
+      localStorage.setItem(SHED_INSTRUMENT_KEY, id);
     } catch {
       // Storage unavailable.
     }
@@ -167,7 +168,7 @@ export function CustomLessonView() {
           <label className="field">
             <span>Instrument</span>
             <select value={instrument} onChange={(e) => changeInstrument(e.target.value)}>
-              {MELODIC.map((id) => (
+              {MELODIC_INSTRUMENTS.map((id) => (
                 <option key={id} value={id}>{INSTRUMENTS[id].label}</option>
               ))}
             </select>

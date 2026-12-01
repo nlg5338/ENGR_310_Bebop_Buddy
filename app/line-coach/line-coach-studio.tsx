@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DEFAULT_INSTRUMENT, INSTRUMENTS, isInstrument, type InstrumentId } from "@/lib/instruments";
+import { DEFAULT_INSTRUMENT, INSTRUMENTS, isInstrument, MELODIC_INSTRUMENTS, type InstrumentId } from "@/lib/instruments";
 import type { NoteFact } from "@/lib/line-check";
 import { progressionText, transposeAnalysis, type Analysis } from "@/lib/music";
 
@@ -17,7 +17,6 @@ type Progression = { title: string; tip: string; analysis: Analysis };
 const LEVEL_NAMES: Record<Level, string> = { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" };
 const RATING_LABELS: Record<Rating, string> = { strong: "Strong", good: "Good", tension: "Tension", avoid: "Avoid" };
 const LEVEL_KEY = "bebop-buddy-level"; // shared with the Solo studio
-const MELODIC = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((id) => id !== "drums");
 
 export function LineCoachStudio() {
   const [instrument, setInstrument] = useState<InstrumentId>(DEFAULT_INSTRUMENT);
@@ -110,7 +109,7 @@ export function LineCoachStudio() {
                 setResult(null); // notes are read in the instrument's key, so old feedback no longer applies
               }}
             >
-              {MELODIC.map((id) => (
+              {MELODIC_INSTRUMENTS.map((id) => (
                 <option key={id} value={id}>{INSTRUMENTS[id].label}</option>
               ))}
             </select>

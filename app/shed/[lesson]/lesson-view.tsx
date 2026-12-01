@@ -3,16 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { beamEighthNotes } from "@/lib/beaming";
-import { INSTRUMENTS, isInstrument, type InstrumentId } from "@/lib/instruments";
+import { INSTRUMENTS, isInstrument, MELODIC_INSTRUMENTS, type InstrumentId } from "@/lib/instruments";
 import { FREE_LESSONS, lessonIndex, LESSONS, PRACTICE_KEYS } from "@/lib/lessons";
 import { analyzeProgression, transposeAnalysis } from "@/lib/music";
-import { partShift, SheetMusic } from "../sheet-music";
+import { partShift } from "../part-shift";
+import { SheetMusic } from "../sheet-music";
+import { SHED_INSTRUMENT_KEY } from "../storage-keys";
 
 type Rating = "strong" | "good" | "tension" | "avoid";
 type Feedback = { bars: { notes: { rating: Rating; comment: string }[] }[]; overall: string };
 
-export const INSTRUMENT_KEY = "bebop-buddy-shed-instrument";
-export const MELODIC = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((id) => id !== "drums");
 
 export function LessonView({ lessonId }: { lessonId: string }) {
   const index = lessonIndex(lessonId);
@@ -32,7 +32,7 @@ export function LessonView({ lessonId }: { lessonId: string }) {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(INSTRUMENT_KEY);
+      const saved = localStorage.getItem(SHED_INSTRUMENT_KEY);
       // Reading saved settings after the first render keeps server and browser HTML the same.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (isInstrument(saved) && saved !== "drums") setInstrument(saved);
@@ -62,7 +62,7 @@ export function LessonView({ lessonId }: { lessonId: string }) {
     setResult(null);
     setFeedback(null);
     try {
-      localStorage.setItem(INSTRUMENT_KEY, id);
+      localStorage.setItem(SHED_INSTRUMENT_KEY, id);
     } catch {
       // Storage unavailable.
     }
@@ -143,7 +143,7 @@ export function LessonView({ lessonId }: { lessonId: string }) {
               <label className="field">
                 <span>Instrument</span>
                 <select value={instrument} onChange={(e) => changeInstrument(e.target.value)}>
-                  {MELODIC.map((id) => (
+                  {MELODIC_INSTRUMENTS.map((id) => (
                     <option key={id} value={id}>{INSTRUMENTS[id].label}</option>
                   ))}
                 </select>

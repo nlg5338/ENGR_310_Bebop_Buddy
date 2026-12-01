@@ -132,6 +132,9 @@ export type InstrumentId = keyof typeof INSTRUMENTS;
 
 export const DEFAULT_INSTRUMENT: InstrumentId = "alto-sax";
 
+/** Every instrument except drum set (for features about pitches and notes). */
+export const MELODIC_INSTRUMENTS = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((id) => id !== "drums");
+
 export function isInstrument(id: unknown): id is InstrumentId {
   return typeof id === "string" && id in INSTRUMENTS;
 }
