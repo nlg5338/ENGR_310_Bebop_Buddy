@@ -7,6 +7,8 @@ import { analyzeProgression, progressionText, transposeAnalysis } from "@/lib/mu
 
 export const maxDuration = 90;
 
+const MAX_GOAL_LENGTH = 300;
+
 /**
  * Line Coach, step 2: the student sends the notes they'd play over each bar (in their
  * instrument's key); code works out the theory, then the AI gives feedback on each note.
@@ -58,7 +60,9 @@ export async function POST(request: Request) {
 
   try {
     const facts = lineFacts(written.bars.map((bar) => ({ symbol: bar[0].symbol, scale: bar[0].scale })), notes);
-    const review = await reviewLine(written, INSTRUMENTS[instrument].label, facts);
+    // A custom Shed lesson passes its goal so Buddy can say whether the line meets it.
+    const goal = typeof body.goal === "string" ? body.goal.slice(0, MAX_GOAL_LENGTH) : undefined;
+    const review = await reviewLine(written, INSTRUMENTS[instrument].label, facts, goal);
     await recordSolo(session.user.id, `line coach: ${progressionText(result.analysis)}`);
     return Response.json({ review, facts, remaining: remaining === null ? null : remaining - 1 });
   } catch (error) {

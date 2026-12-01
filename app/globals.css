@@ -647,6 +647,9 @@ a.card:hover { border-color: var(--accent); transform: translateY(-2px); }
 .lesson-result ul { margin: 8px 0 12px; padding-left: 20px; }
 .lesson-result p { margin: 4px 0 12px; }
 .lesson-feedback { margin-top: 18px; }
+.custom-lesson-card { margin-top: 24px; border-style: dashed; border-color: var(--accent); }
+.surprise-btn { color: var(--ink); }
+.surprise-btn:hover { background: var(--accent-soft); }
 .lesson-feedback > p { margin-bottom: 12px; }
 
 /* ---------- Responsive ---------- */

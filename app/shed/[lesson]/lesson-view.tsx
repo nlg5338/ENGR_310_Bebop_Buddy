@@ -3,29 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { beamEighthNotes } from "@/lib/beaming";
-import { defaultRange, INSTRUMENTS, isInstrument, type InstrumentId } from "@/lib/instruments";
+import { INSTRUMENTS, isInstrument, type InstrumentId } from "@/lib/instruments";
 import { FREE_LESSONS, lessonIndex, LESSONS, PRACTICE_KEYS } from "@/lib/lessons";
 import { analyzeProgression, transposeAnalysis } from "@/lib/music";
-import { stepToMidi } from "@/lib/pitch";
-import { SheetMusic } from "../sheet-music";
+import { partShift, SheetMusic } from "../sheet-music";
 
 type Rating = "strong" | "good" | "tension" | "avoid";
 type Feedback = { bars: { notes: { rating: Rating; comment: string }[] }[]; overall: string };
 
-const INSTRUMENT_KEY = "bebop-buddy-shed-instrument";
-const MELODIC = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((id) => id !== "drums");
-const EXAMPLE_CENTER = 72; // the examples sit around concert C5
-
-/**
- * How far to shift the example's written part: the instrument's transposition, plus whole
- * octaves so it sits in the middle of the instrument's range (e.g. down two for trombone).
- */
-function displayShift(id: InstrumentId): number {
-  const { transpose } = INSTRUMENTS[id];
-  const range = defaultRange(id, "intermediate");
-  const center = (stepToMidi(range.low) + stepToMidi(range.high)) / 2;
-  return transpose + 12 * Math.round((center - (EXAMPLE_CENTER + transpose)) / 12);
-}
+export const INSTRUMENT_KEY = "bebop-buddy-shed-instrument";
+export const MELODIC = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((id) => id !== "drums");
 
 export function LessonView({ lessonId }: { lessonId: string }) {
   const index = lessonIndex(lessonId);
@@ -162,7 +149,7 @@ export function LessonView({ lessonId }: { lessonId: string }) {
                 </select>
               </label>
             </div>
-            <SheetMusic abc={exampleAbc} transpose={displayShift(instrument)} program={inst.program} />
+            <SheetMusic abc={exampleAbc} transpose={partShift(instrument)} program={inst.program} />
             <p className="hint">{lesson.exampleNote} (Note names are in concert pitch; the music is written for {inst.label}.)</p>
           </section>
 

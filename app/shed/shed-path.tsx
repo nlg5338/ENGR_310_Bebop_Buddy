@@ -46,6 +46,15 @@ export function ShedPath() {
           );
         })}
       </ol>
+
+      <Link href="/shed/custom" className="card lesson-card custom-lesson-card">
+        <span className="step-num">✨</span>
+        <span className="lesson-text">
+          <h3>Custom lesson</h3>
+          <p>Ask Buddy to teach you any topic, or get a surprise lesson.</p>
+        </span>
+        <span className="lesson-status">Create →</span>
+      </Link>
     </>
   );
 }
